@@ -6,11 +6,11 @@ them and play a clip (**videocall**), answer incoming calls and play media
 into them, plus group calls and call links.
 
 Part of the WOLF TECH package family (wolfsocket, wolfbtns, wolfcarousel,
-wolfmd, wolfcall). The calling engine is
+wolfmd, wolfcall). wolfcall's calling engine (`engine/`) is built on
 [baileys-voip](https://github.com/WhiskeySockets/Baileys/tree/master/packages/voip)
 — [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust)'s stack compiled
-to WebAssembly — vendored and adapted to wolfsocket. See
-[VENDORED.md](./VENDORED.md) and [NOTICE](./NOTICE).
+to WebAssembly — adapted to wolfsocket. See [ENGINE.md](./ENGINE.md) for how
+the engine is put together and [NOTICE](./NOTICE) for credits.
 
 ## Install
 
@@ -85,7 +85,7 @@ Each `answerAndPlay` consumes exactly one incoming call. Options:
 
 ## Full engine API
 
-Everything baileys-voip exports is re-exported: `createCallManager`,
+Everything the engine exports is re-exported: `createCallManager`,
 `CallManager`, `Call`, `CallStatus`, `IncomingCall`, `createAudioPlayer`,
 `createAudioResource`, `entersState`, group calls (`placeGroupCall`), call
 links (`joinCallLink`, `createCallLink`), video players/receivers, and the
@@ -123,7 +123,8 @@ socket reconnects as a new object, a new manager is created for it.
 ## Credits
 
 - [baileys-voip](https://github.com/WhiskeySockets/Baileys/tree/master/packages/voip)
-  by Rajeh Taher/WhiskeySockets (MIT) — vendored engine, see VENDORED.md.
+  by Rajeh Taher/WhiskeySockets (MIT) — the engine wolfcall's `engine/` is
+  based on, see [ENGINE.md](./ENGINE.md).
 - [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) (MIT) — the
   calling stack inside the WASM.
 - wolfsocket by Briton Kiplangat (Silent Wolf) <WOLF TECH>.

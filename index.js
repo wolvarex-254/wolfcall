@@ -1,7 +1,8 @@
 // wolfcall — WhatsApp voice calls for wolfsocket.
 //
-// Thin facade over the vendored baileys-voip engine (vendor/baileys-voip/,
-// see VENDORED.md). Everything upstream exports is re-exported as-is; on top
+// Thin facade over wolfcall's calling engine (engine/, based on
+// baileys-voip/whatsapp-rust — see ENGINE.md and NOTICE for credits).
+// Everything the engine exports is re-exported as-is; on top
 // of that, wolfcall adds the songcall-shaped helpers:
 //
 //   const call = initiateCall(sock, '0713046497', { audioSource: './song.mp3' })
@@ -27,7 +28,7 @@ import {
 	createVideoPlayer,
 	createVideoResource,
 	VideoPlayerStatus
-} from './vendor/baileys-voip/dist/index.js'
+} from './engine/index.js'
 
 export {
 	AnnexBSplitter,
@@ -66,7 +67,7 @@ export {
 	VideoReceiver,
 	VideoResource,
 	VideoStreamType
-} from './vendor/baileys-voip/dist/index.js'
+} from './engine/index.js'
 
 const managers = new WeakMap()
 
@@ -188,7 +189,7 @@ function wireHandle(handle, call, media) {
  *
  * Returns an EventEmitter handle immediately:
  *   'ringing' | 'connected' | 'ended' (reason) | 'error' (err)
- * with .call (the vendored Call, once placed), .player, .videoPlayer
+ * with .call (the engine Call, once placed), .player, .videoPlayer
  * and .hangup().
  *
  * Options: { audioSource, videoSource, video: { width = 640, height = 360,

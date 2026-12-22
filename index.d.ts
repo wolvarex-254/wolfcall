@@ -9,7 +9,7 @@ import type {
 	CallManagerOptions,
 	IncomingCall,
 	VideoPlayer
-} from './vendor/baileys-voip/dist/index.js'
+} from './engine/index.js'
 
 // Everything upstream exports, except createCallManager (wolfcall's cached
 // version below replaces it so helpers and direct users share one manager).
@@ -96,7 +96,7 @@ export {
 	type RelayEvents,
 	type RelayDialerOptions,
 	type RelaySendStats
-} from './vendor/baileys-voip/dist/index.js'
+} from './engine/index.js'
 
 /** The CallManager for this socket, created on first use and cached. */
 export declare function getCallManager(sock: WASocket, options?: CallManagerOptions): CallManager
@@ -166,7 +166,7 @@ export interface AnswerAndPlayOptions {
  *         'ended' (CallEndReason | undefined) | 'error' (Error)
  */
 export interface WolfCallHandle extends EventEmitter {
-	/** The vendored Call, once placed/answered. */
+	/** The engine Call, once placed/answered. */
 	call: Call | null
 	/** The audio player feeding the call, once connected with audio. */
 	player: AudioPlayer | null
