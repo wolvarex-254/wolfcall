@@ -7,7 +7,8 @@ import type {
 	CallEndReason,
 	CallManager,
 	CallManagerOptions,
-	IncomingCall
+	IncomingCall,
+	VideoPlayer
 } from './vendor/baileys-voip/dist/index.js'
 
 // Everything upstream exports, except createCallManager (wolfcall's cached
@@ -110,9 +111,32 @@ export declare function createCallManager(sock: WASocket, options?: CallManagerO
  */
 export declare function normalizeCallJid(target: string, defaultCountryCode?: string): string
 
+export interface VideoCallOptions {
+	/** Sent video width. Default 640. */
+	width?: number
+	/** Sent video height. Default 360. */
+	height?: number
+	/** Sent video frame rate. Default 15. */
+	fps?: number
+	/** Target video bitrate in bits per second. Default 600 kbit/s. */
+	bitrate?: number
+}
+
 export interface InitiateCallOptions {
-	/** File path, URL or readable stream played to whoever answers (FFmpeg-decoded). */
-	audioSource?: string | Readable
+	/**
+	 * File path, URL or readable stream played to whoever answers
+	 * (FFmpeg-decoded). With `videoSource`, overrides the video file's audio
+	 * track; `false` plays the video silent.
+	 */
+	audioSource?: string | Readable | false
+	/**
+	 * File path, URL or readable stream played as video (picture + audio
+	 * track) to whoever answers. Makes it a video call; encoding needs
+	 * FFmpeg built with libx264.
+	 */
+	videoSource?: string | Readable
+	/** Sent-video shape; see VideoCallOptions. */
+	video?: VideoCallOptions
 	/** Hang up this long after connecting, even if audio is still playing. */
 	durationMs?: number
 	/** Hang up if nobody answers within this long. Default 60000; 0 disables. */
@@ -124,7 +148,10 @@ export interface InitiateCallOptions {
 }
 
 export interface AnswerAndPlayOptions {
-	audioSource?: string | Readable
+	audioSource?: string | Readable | false
+	/** Answer with video and play this file (picture + audio track). */
+	videoSource?: string | Readable
+	video?: VideoCallOptions
 	durationMs?: number
 	/** Give up waiting for an incoming call after this long. */
 	timeoutMs?: number
@@ -141,18 +168,31 @@ export interface AnswerAndPlayOptions {
 export interface WolfCallHandle extends EventEmitter {
 	/** The vendored Call, once placed/answered. */
 	call: Call | null
-	/** The audio player feeding the call, once connected with an audioSource. */
+	/** The audio player feeding the call, once connected with audio. */
 	player: AudioPlayer | null
+	/** The video player feeding the call, once connected with a videoSource. */
+	videoPlayer: VideoPlayer | null
 	hangup(): Promise<void>
 	/** answerAndPlay only: stop waiting for an incoming call. */
 	cancel?: () => void
 }
 
 /**
- * Songcall: place a 1:1 voice call and play `audioSource` to whoever answers.
- * Hangs up when the audio finishes or `durationMs` elapses.
+ * Songcall / videocall: place a 1:1 call and play `audioSource` (voice) or
+ * `videoSource` (video call, picture + audio track) to whoever answers.
+ * Hangs up when the media finishes or `durationMs` elapses.
  */
 export declare function initiateCall(sock: WASocket, target: string, options?: InitiateCallOptions): WolfCallHandle
+
+/**
+ * Videocall: place a 1:1 video call and play `videoSource` to whoever
+ * answers. Same handle and options as initiateCall; videoSource required.
+ */
+export declare function initiateVideoCall(
+	sock: WASocket,
+	target: string,
+	options: InitiateCallOptions & { videoSource: string | Readable }
+): WolfCallHandle
 
 /**
  * Answer the next incoming call and play `audioSource` into it.

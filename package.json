@@ -1,6 +1,6 @@
 {
   "author": "Briton Kiplangat (Silent Wolf) <WOLF TECH>",
-  "description": "WhatsApp voice calls for wolfsocket: songcall (call a number, play music to whoever answers), answer-and-play, group calls and call links. Vendored baileys-voip engine (whatsapp-rust WASM) adapted to wolfsocket.",
+  "description": "WhatsApp voice and video calls for wolfsocket: songcall (call a number, play music to whoever answers), videocall (play a clip), answer-and-play, group calls and call links. Vendored baileys-voip engine (whatsapp-rust WASM) adapted to wolfsocket.",
   "engines": {
     "node": ">=20"
   },
@@ -49,5 +49,5 @@
   },
   "type": "module",
   "types": "index.d.ts",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

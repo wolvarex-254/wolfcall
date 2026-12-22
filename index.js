@@ -10,6 +10,9 @@
 //   call.on('ended', reason => ...)
 //   call.on('error', err => ...)
 //
+//   const vcall = initiateVideoCall(sock, '0713046497', { videoSource: './clip.mp4' })
+//   // video call playing the file (picture + its audio track) to whoever answers
+//
 //   const answer = answerAndPlay(sock, { audioSource: './hello.mp3' })
 //
 // One CallManager per socket is created lazily and cached; when the socket
@@ -20,7 +23,10 @@ import {
 	CallStatus,
 	createAudioPlayer,
 	createAudioResource,
-	createCallManager as createVendoredCallManager
+	createCallManager as createVendoredCallManager,
+	createVideoPlayer,
+	createVideoResource,
+	VideoPlayerStatus
 } from './vendor/baileys-voip/dist/index.js'
 
 export {
@@ -103,28 +109,54 @@ export function normalizeCallJid(target, defaultCountryCode = '254') {
 	return `${digits}@s.whatsapp.net`
 }
 
-function playIntoCall(call, audioSource, { durationMs, onEnded }) {
-	const player = createAudioPlayer()
-	const resource = createAudioResource(audioSource)
-	call.subscribe(player)
+const DEFAULT_VIDEO = { width: 640, height: 360, fps: 15 }
+
+function playMediaIntoCall(handle, call, { audioSource, videoSource, video, durationMs }) {
+	// A video file's own audio track plays unless audioSource says otherwise:
+	// audioSource: false means silent video, a path/URL overrides the track.
+	const effectiveAudio = audioSource === false ? undefined : (audioSource ?? videoSource)
+	let finished = false
 	let durationTimer
 	const finish = () => {
+		if (finished) return
+		finished = true
 		clearTimeout(durationTimer)
 		call.hangup().catch(() => {})
 	}
-	player.on('stateChange', (_oldState, newState) => {
-		if (newState.status === AudioPlayerStatus.Idle) finish()
-	})
-	player.on('error', err => {
-		onEnded?.(err)
-		finish()
-	})
 	if (durationMs) durationTimer = setTimeout(finish, durationMs)
-	player.play(resource)
-	return player
+
+	if (effectiveAudio) {
+		const player = createAudioPlayer()
+		handle.player = player
+		call.subscribe(player)
+		player.on('stateChange', (_oldState, newState) => {
+			if (newState.status === AudioPlayerStatus.Idle) finish()
+		})
+		player.on('error', err => {
+			handle.emit('error', err)
+			finish()
+		})
+		player.play(createAudioResource(effectiveAudio))
+	}
+	if (videoSource) {
+		const player = createVideoPlayer()
+		handle.videoPlayer = player
+		call.subscribe(player)
+		player.on('stateChange', (_oldState, newState) => {
+			if (newState.status === VideoPlayerStatus.Idle) finish()
+		})
+		player.on('error', err => {
+			handle.emit('error', err)
+			finish()
+		})
+		player.play(createVideoResource(videoSource, { ...DEFAULT_VIDEO, ...video }))
+	}
+	if (!effectiveAudio && !videoSource && !durationMs) {
+		// Plain call with nothing to play and no cap: runs until either side hangs up.
+	}
 }
 
-function wireHandle(handle, call, { audioSource, durationMs }) {
+function wireHandle(handle, call, media) {
 	handle.call = call
 	let settled = false
 	const end = reason => {
@@ -135,14 +167,7 @@ function wireHandle(handle, call, { audioSource, durationMs }) {
 	call.on('ringing', () => handle.emit('ringing'))
 	call.on('active', () => {
 		handle.emit('connected')
-		if (audioSource) {
-			handle.player = playIntoCall(call, audioSource, {
-				durationMs,
-				onEnded: err => handle.emit('error', err)
-			})
-		} else if (durationMs) {
-			setTimeout(() => call.hangup().catch(() => {}), durationMs)
-		}
+		playMediaIntoCall(handle, call, media)
 	})
 	call.on('ended', (_oldState, newState) => end(newState?.endReason))
 	handle.hangup = () => call.hangup()
@@ -153,29 +178,47 @@ function wireHandle(handle, call, { audioSource, durationMs }) {
 }
 
 /**
- * Songcall: place a 1:1 voice call and play `audioSource` (file path, URL or
- * stream; decoded with FFmpeg) to whoever answers. Hangs up when the audio
- * finishes or `durationMs` (counted from connect) elapses.
+ * Songcall / videocall: place a 1:1 call and play media to whoever answers.
+ * `audioSource` plays sound (voice call); `videoSource` makes it a video
+ * call playing the file's picture plus its audio track (override the track
+ * with `audioSource`, or silence it with `audioSource: false`). Sources are
+ * file paths, URLs or streams, decoded with FFmpeg; video encoding needs
+ * FFmpeg built with libx264. Hangs up when the media finishes or
+ * `durationMs` (counted from connect) elapses.
  *
  * Returns an EventEmitter handle immediately:
  *   'ringing' | 'connected' | 'ended' (reason) | 'error' (err)
- * with .call (the vendored Call, once placed), .player and .hangup().
+ * with .call (the vendored Call, once placed), .player, .videoPlayer
+ * and .hangup().
  *
- * Options: { audioSource, durationMs, ringTimeoutMs = 60000,
+ * Options: { audioSource, videoSource, video: { width = 640, height = 360,
+ *            fps = 15, bitrate }, durationMs, ringTimeoutMs = 60000,
  *            defaultCountryCode = '254', managerOptions }
- * Without audioSource it is a plain voice call (you send no audio).
+ * Without any source it is a plain voice call (you send no media).
  */
 export function initiateCall(sock, target, options = {}) {
-	const { audioSource, durationMs, ringTimeoutMs = 60_000, defaultCountryCode, managerOptions } = options
+	const {
+		audioSource,
+		videoSource,
+		video,
+		durationMs,
+		ringTimeoutMs = 60_000,
+		defaultCountryCode,
+		managerOptions
+	} = options
 	const handle = new EventEmitter()
 	handle.call = null
 	handle.player = null
+	handle.videoPlayer = null
 	handle.hangup = async () => {}
 	;(async () => {
 		const jid = normalizeCallJid(target, defaultCountryCode)
 		const manager = getCallManager(sock, managerOptions)
-		const call = await manager.place(jid)
-		wireHandle(handle, call, { audioSource, durationMs })
+		const call = await manager.place(
+			jid,
+			videoSource ? { video: true, fps: video?.fps ?? DEFAULT_VIDEO.fps } : undefined
+		)
+		wireHandle(handle, call, { audioSource, videoSource, video, durationMs })
 		if (ringTimeoutMs) {
 			const timer = setTimeout(() => {
 				if (call.status !== CallStatus.Active && call.status !== CallStatus.Ended) {
@@ -190,6 +233,26 @@ export function initiateCall(sock, target, options = {}) {
 }
 
 /**
+ * Videocall: place a 1:1 video call and play `videoSource` (picture + its
+ * audio track) to whoever answers. Same handle and options as initiateCall;
+ * `videoSource` is required.
+ */
+export function initiateVideoCall(sock, target, options = {}) {
+	if (!options.videoSource) {
+		const handle = new EventEmitter()
+		handle.call = null
+		handle.player = null
+		handle.videoPlayer = null
+		handle.hangup = async () => {}
+		process.nextTick(() =>
+			handle.emit('error', new Error('initiateVideoCall: options.videoSource is required'))
+		)
+		return handle
+	}
+	return initiateCall(sock, target, options)
+}
+
+/**
  * Answer the next incoming call and play `audioSource` into it, hanging up
  * when the audio finishes or `durationMs` elapses. One at a time: each call
  * to answerAndPlay consumes exactly one incoming call.
@@ -198,14 +261,19 @@ export function initiateCall(sock, target, options = {}) {
  *   'incoming' (IncomingCall) | 'connected' | 'ended' (reason) | 'error' (err)
  * with .cancel() to stop waiting, .call and .hangup() once answered.
  *
- * Options: { audioSource, durationMs, timeoutMs, filter, managerOptions }
+ * Options: { audioSource, videoSource, video, durationMs, timeoutMs,
+ *            filter, managerOptions }
+ * With `videoSource` the call is answered with video and the file plays
+ * (picture + audio track, as in initiateCall); answering a voice call
+ * with video fails, so filter on `incoming.isVideo` if that matters.
  * `filter(incoming)` returning false leaves that call ringing for someone else.
  */
 export function answerAndPlay(sock, options = {}) {
-	const { audioSource, durationMs, timeoutMs, filter, managerOptions } = options
+	const { audioSource, videoSource, video, durationMs, timeoutMs, filter, managerOptions } = options
 	const handle = new EventEmitter()
 	handle.call = null
 	handle.player = null
+	handle.videoPlayer = null
 	handle.hangup = async () => {}
 	const manager = getCallManager(sock, managerOptions)
 	let timer
@@ -218,8 +286,8 @@ export function answerAndPlay(sock, options = {}) {
 		cleanup()
 		handle.emit('incoming', incoming)
 		try {
-			const call = await incoming.accept()
-			wireHandle(handle, call, { audioSource, durationMs })
+			const call = await incoming.accept(videoSource ? { video: true } : undefined)
+			wireHandle(handle, call, { audioSource, videoSource, video, durationMs })
 		} catch (err) {
 			handle.emit('error', err)
 		}

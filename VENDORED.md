@@ -45,6 +45,12 @@ Not taken: `README.md`, `DESIGN.md`, `package.json` (wolfcall has its own).
 3. **`dist/baileys-host.d.ts`, `dist/manager.d.ts` — type import.**
    `import type { WASocket } from 'baileys'` → `from 'wolfsocket'`
    (wolfsocket exports a `WASocket` type).
+4. **`dist/baileys-host.js` — Buffer coercion.** The engine hands call-key
+   plaintext/ciphertext as `Uint8Array`; wolfsocket's libsignal requires a
+   `Buffer` (`Expected Buffer instead of: Uint8Array`, found live
+   2026-12-22). `encryptForDevices` and `decrypt` wrap with `Buffer.from()`.
+   Baileys 7.2 coerces internally, upstream doesn't need this.
+5. **`dist/wasm.js` — base64 WASM fallback.** See "WASM transport" below.
 
 Nothing else in the vendor tree was changed. Call stanzas are tapped via
 `CB:call` (upstream's documented fallback when `sock.setCallStanzaHandler`
@@ -65,7 +71,7 @@ cp -r package/dist package/pkg package/LICENSE ~/workspace/wolfcall/vendor/baile
 rm -rf ~/workspace/wolfcall/vendor/baileys-voip/dist/tester
 ```
 
-Then re-apply adaptations 1–3 above, grep the tree for `'baileys'` imports
+Then re-apply adaptations 1–5 above, grep the tree for `'baileys'` imports
 (only comments/strings should remain), run `node --check` on every JS file,
 and update the version noted at the top of this file and in `NOTICE`.
 

@@ -1,8 +1,9 @@
 # wolfcall
 
-WhatsApp voice calls for [wolfsocket](https://github.com/wolvarex-254/wolfsocket):
-call a number and play music to whoever answers (**songcall**), answer incoming
-calls and play audio into them, plus group calls and call links.
+WhatsApp voice and video calls for [wolfsocket](https://github.com/wolvarex-254/wolfsocket):
+call a number and play music to whoever answers (**songcall**), video-call
+them and play a clip (**videocall**), answer incoming calls and play media
+into them, plus group calls and call links.
 
 Part of the WOLF TECH package family (wolfsocket, wolfbtns, wolfcarousel,
 wolfmd, wolfcall). The calling engine is
@@ -22,7 +23,8 @@ npm install wolfcall wolfsocket node-datachannel
   Optional on paper, required in practice: without it calls ring but carry
   no audio. It lazy-loads only when a call connects.
 - **FFmpeg** on `PATH` (or set `FFMPEG_PATH`) — decodes audio files
-  (mp3/wav/anything) into the call. Raw s16le mono 16 kHz PCM needs no FFmpeg.
+  (mp3/wav/anything) into the call; video also needs FFmpeg built with
+  **libx264** for encoding. Raw s16le mono 16 kHz PCM needs no FFmpeg.
 - Node.js >= 20. Outbound UDP must be allowed where you host (the media
   relay); check PaaS restrictions before deploying there.
 
@@ -45,6 +47,27 @@ The target can be a local number (`0713046497`, country code defaults to
 The call hangs up by itself when the audio finishes; pass `durationMs` to cap
 it, `ringTimeoutMs` to give up sooner if nobody answers. `call.hangup()` ends
 it any time. Without `audioSource` it is a plain voice call (you send silence).
+
+## Videocall
+
+```js
+import { initiateVideoCall } from 'wolfcall'
+
+const call = initiateVideoCall(sock, '0713046497', { videoSource: './clip.mp4' })
+
+call.on('ringing', () => console.log('ringing...'))
+call.on('connected', () => console.log('answered — video playing'))
+call.on('ended', reason => console.log('call ended', reason))
+call.on('error', err => console.error(err))
+```
+
+The file's picture and audio track both play; override the track with
+`audioSource`, or silence it with `audioSource: false`. Sent video defaults
+to 640x360 at 15 fps — tune with `video: { width, height, fps, bitrate }`.
+`initiateCall` with a `videoSource` option does the same thing, and
+`answerAndPlay(sock, { videoSource })` answers an incoming video call with
+the clip. H.264 Constrained Baseline only; WhatsApp's AV1 video is not
+supported.
 
 ## Answer and play
 

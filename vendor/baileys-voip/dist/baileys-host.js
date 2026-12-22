@@ -30,7 +30,9 @@ export function createVoipHost(sock, dialRelay) {
         // The Rust caller already wraps and pads the call key before handing us the plaintext.
         for (const jid of ringDevices) {
             try {
-                const { type, ciphertext } = await signalRepository.encryptMessage({ jid, data: plaintext });
+                // wolfcall: engine hands plaintext as Uint8Array; wolfsocket's
+                // libsignal requires a Buffer (Baileys 7.2 coerces internally).
+                const { type, ciphertext } = await signalRepository.encryptMessage({ jid, data: Buffer.from(plaintext) });
                 if (type === 'pkmsg') {
                     requiresIdentity = true;
                     // A pkmsg is only accepted together with our device identity.
@@ -119,7 +121,8 @@ export function createVoipHost(sock, dialRelay) {
             return [...new Set(participants.map(({ id }) => jidNormalizedUser(id)))];
         },
         encryptForDevices,
-        decrypt: (jid, type, ciphertext) => signalRepository.decryptMessage({ jid, type, ciphertext }),
+        // wolfcall: Buffer coercion as in encryptForDevices above.
+        decrypt: (jid, type, ciphertext) => signalRepository.decryptMessage({ jid, type, ciphertext: Buffer.from(ciphertext) }),
         readToken: jid => readTcToken(sock, jid),
         issueToken: jid => issueTcTokenIfNeeded(sock, jid),
         async sendNode(bytes) {
