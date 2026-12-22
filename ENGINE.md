@@ -75,11 +75,12 @@ Plus naming/layout only: upstream `dist/` became `engine/`, `pkg/` became
 `engine.wasm`, `wasm-b64/` → `chunks/`), log tags read `wolfcall-engine`,
 and internal import paths were updated to match. No engine logic changed.
 
-Call stanzas are tapped via `CB:call` (upstream's documented fallback when
-`sock.setCallStanzaHandler` is absent, as in wolfsocket today); wolfsocket's
-core sends its generic ack and the engine sends its typed ack as well, which
-upstream tolerates. Adding `setCallStanzaHandler` to wolfsocket later needs
-no wolfcall change — the engine's tap picks it up automatically.
+Call stanzas go through `sock.setCallStanzaHandler` when the socket provides
+it (wolfsocket 1.1.2+, Baileys 7.2+): the engine decides each stanza's ack and
+sends its typed ack alone. On older wolfsocket the engine falls back to
+tapping `CB:call`, where the core's generic ack and the engine's typed ack
+both go out, which upstream tolerates. No configuration either way — the
+engine's tap picks the handler up automatically when present.
 
 ## Refreshing from upstream
 
