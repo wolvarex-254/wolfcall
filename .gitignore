@@ -1,0 +1,4 @@
+node_modules/
+*.tgz
+# Real WASM binary ships in npm tarballs; git carries the base64 copy (see VENDORED.md)
+vendor/baileys-voip/pkg/baileys_voip_bg.wasm

@@ -1,0 +1,53 @@
+{
+  "author": "Briton Kiplangat (Silent Wolf) <WOLF TECH>",
+  "description": "WhatsApp voice calls for wolfsocket: songcall (call a number, play music to whoever answers), answer-and-play, group calls and call links. Vendored baileys-voip engine (whatsapp-rust WASM) adapted to wolfsocket.",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "default": "./index.js",
+      "types": "./index.d.ts"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "lib",
+    "vendor",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "VENDORED.md",
+    "!vendor/baileys-voip/pkg/*.b64.js"
+  ],
+  "homepage": "https://github.com/wolvarex-254/wolfcall",
+  "keywords": [
+    "whatsapp",
+    "wolfsocket",
+    "baileys",
+    "voip",
+    "calls",
+    "songcall",
+    "wolf-tech"
+  ],
+  "license": "MIT",
+  "main": "index.js",
+  "name": "wolfcall",
+  "peerDependencies": {
+    "node-datachannel": ">=0.33.6",
+    "wolfsocket": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "node-datachannel": {
+      "optional": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wolvarex-254/wolfcall.git"
+  },
+  "type": "module",
+  "types": "index.d.ts",
+  "version": "0.1.0"
+}
