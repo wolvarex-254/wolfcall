@@ -43,6 +43,9 @@
       "optional": true
     }
   },
+  "scripts": {
+    "prepublishOnly": "node scripts/ensure-wasm.mjs"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/wolvarex-254/wolfcall.git"
