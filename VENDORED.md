@@ -72,12 +72,13 @@ and update the version noted at the top of this file and in `NOTICE`.
 ## WASM transport (git vs npm)
 
 The 4.1MB `pkg/baileys_voip_bg.wasm` binary cannot be pushed through the
-GitHub app API (UTF-8 only), so git carries it as base64 text in
-`pkg/baileys_voip_bg.wasm.b64.js`. `dist/wasm.js` tries the real `.wasm`
-first and falls back to decoding the base64 copy, so git clones work as-is.
-npm tarballs ship the real `.wasm` and exclude the base64 file
-(`files` negation in package.json). On refresh, regenerate the base64 copy:
+GitHub app API (UTF-8 only, request-size capped), so git carries it as
+gzip+base64 text chunks in `pkg/wasm-b64/part-*.js` (400KB each).
+`dist/wasm.js` tries the real `.wasm` first and falls back to joining,
+decoding and gunzipping the chunks, so git clones work as-is.
+npm tarballs ship the real `.wasm` and exclude the chunks
+(`files` negation in package.json). On refresh, regenerate the chunks:
 
 ```sh
-node -e "const fs=require('fs');const b64=fs.readFileSync('vendor/baileys-voip/pkg/baileys_voip_bg.wasm').toString('base64');const chunks=b64.match(/.{1,100000}/g);fs.writeFileSync('vendor/baileys-voip/pkg/baileys_voip_bg.wasm.b64.js','export const wasmBase64 =\n'+chunks.map(c=>'\t\''+c+'\'').join(' +\n')+'\n')"
+node -e "const fs=require('fs'),zlib=require('zlib');const b64=zlib.gzipSync(fs.readFileSync('vendor/baileys-voip/pkg/baileys_voip_bg.wasm'),{level:9}).toString('base64');fs.rmSync('vendor/baileys-voip/pkg/wasm-b64',{recursive:true,force:true});fs.mkdirSync('vendor/baileys-voip/pkg/wasm-b64',{recursive:true});for(let i=0,n=0;i<b64.length;i+=400000,n++)fs.writeFileSync('vendor/baileys-voip/pkg/wasm-b64/part-'+String(n).padStart(2,'0')+'.js','export default \''+b64.slice(i,i+400000)+'\'\n')"
 ```

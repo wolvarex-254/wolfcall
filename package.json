@@ -19,7 +19,7 @@
     "LICENSE",
     "NOTICE",
     "VENDORED.md",
-    "!vendor/baileys-voip/pkg/*.b64.js"
+    "!vendor/baileys-voip/pkg/wasm-b64"
   ],
   "homepage": "https://github.com/wolvarex-254/wolfcall",
   "keywords": [

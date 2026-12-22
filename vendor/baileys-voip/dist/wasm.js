@@ -26,11 +26,24 @@ export function loadEngine() {
                 bytes = await readFile(url);
             }
             catch {
-                // wolfcall adaptation: git clones carry the engine as base64 text
-                // (binary cannot be pushed via the GitHub app API); npm installs
-                // ship the real .wasm and never reach this branch.
-                const { wasmBase64 } = await import('../pkg/baileys_voip_bg.wasm.b64.js');
-                bytes = Buffer.from(wasmBase64, 'base64');
+                // wolfcall adaptation: git clones carry the engine as
+                // gzip+base64 text chunks (binary cannot be pushed via the
+                // GitHub app API); npm installs ship the real .wasm and
+                // never reach this branch. See VENDORED.md.
+                const { gunzipSync } = await import('node:zlib');
+                let b64 = '';
+                for (let i = 0;; i++) {
+                    try {
+                        const part = await import(`../pkg/wasm-b64/part-${String(i).padStart(2, '0')}.js`);
+                        b64 += part.default;
+                    }
+                    catch {
+                        break;
+                    }
+                }
+                if (!b64)
+                    throw new Error('wolfcall: baileys_voip_bg.wasm missing and no base64 chunks found');
+                bytes = gunzipSync(Buffer.from(b64, 'base64'));
             }
             wasm.initSync({ module: bytes });
         }
