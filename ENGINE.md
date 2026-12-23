@@ -69,6 +69,14 @@ whatsapp-rust.
    2026-12-22). `encryptForDevices` and `decrypt` wrap with `Buffer.from()`.
    Baileys 7.2 coerces internally, upstream doesn't need this.
 5. **`engine/wasm.js` — base64 WASM fallback.** See "WASM transport" below.
+6. **Relay transport auto-selection (facade, not engine).** Upstream ships
+   both relay dialers (data channel + native UDP in `engine/relay/`) but
+   defaults the manager to the data channel; Android-identity sessions
+   receive no relay `<auth_token>`, so that bind is never answered and
+   media never connects. wolfcall's facade (`lib/transport.js`) defaults
+   to `transport: 'auto'`: native UDP when the endpoint ufrag is the long
+   relay-token fallback, data channel when it is a real auth_token.
+   Engine logic unchanged.
 
 Plus naming/layout only: upstream `dist/` became `engine/`, `pkg/` became
 `engine/wasm/` (`baileys_voip.js` → `glue.js`, `baileys_voip_bg.wasm` →

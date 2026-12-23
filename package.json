@@ -44,7 +44,8 @@
     }
   },
   "scripts": {
-    "prepublishOnly": "node scripts/ensure-wasm.mjs"
+    "prepublishOnly": "node scripts/ensure-wasm.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "repository": {
     "type": "git",
@@ -52,5 +53,5 @@
   },
   "type": "module",
   "types": "index.d.ts",
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

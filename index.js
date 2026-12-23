@@ -29,6 +29,9 @@ import {
 	createVideoResource,
 	VideoPlayerStatus
 } from './engine/index.js'
+import { createAutoDialer } from './lib/transport.js'
+
+export { createAutoDialer, selectTransport } from './lib/transport.js'
 
 export {
 	AnnexBSplitter,
@@ -77,10 +80,18 @@ const managers = new WeakMap()
  * Two managers on one socket would double-ingest call stanzas, so wolfcall
  * always returns the same manager per sock object.
  */
-export function getCallManager(sock, options) {
+export function getCallManager(sock, options = {}) {
 	let manager = managers.get(sock)
 	if (!manager) {
-		manager = createVendoredCallManager(sock, options)
+		// Default relay transport is 'auto': native UDP when the relay gave
+		// no auth_token (Android identity — view-once + calls on one
+		// session), WebRTC data channel when it did (web identity). A
+		// caller-supplied dialRelay always wins. See lib/transport.js.
+		const { transport, onTransport, ...rest } = options
+		manager = createVendoredCallManager(sock, {
+			...rest,
+			dialRelay: rest.dialRelay ?? createAutoDialer({ transport, onTransport })
+		})
 		managers.set(sock, manager)
 	}
 	return manager
@@ -194,7 +205,10 @@ function wireHandle(handle, call, media) {
  *
  * Options: { audioSource, videoSource, video: { width = 640, height = 360,
  *            fps = 15, bitrate }, durationMs, ringTimeoutMs = 60000,
- *            defaultCountryCode = '254', managerOptions }
+ *            defaultCountryCode = '254', transport = 'auto', managerOptions }
+ * transport: 'auto' picks native UDP for Android-identity sessions (no
+ * relay auth_token) and the WebRTC data channel for web identity;
+ * 'native' / 'webrtc' force one. See lib/transport.js.
  * Without any source it is a plain voice call (you send no media).
  */
 export function initiateCall(sock, target, options = {}) {
@@ -205,6 +219,7 @@ export function initiateCall(sock, target, options = {}) {
 		durationMs,
 		ringTimeoutMs = 60_000,
 		defaultCountryCode,
+		transport,
 		managerOptions
 	} = options
 	const handle = new EventEmitter()
@@ -214,7 +229,7 @@ export function initiateCall(sock, target, options = {}) {
 	handle.hangup = async () => {}
 	;(async () => {
 		const jid = normalizeCallJid(target, defaultCountryCode)
-		const manager = getCallManager(sock, managerOptions)
+		const manager = getCallManager(sock, { transport, ...managerOptions })
 		const call = await manager.place(
 			jid,
 			videoSource ? { video: true, fps: video?.fps ?? DEFAULT_VIDEO.fps } : undefined
@@ -270,13 +285,13 @@ export function initiateVideoCall(sock, target, options = {}) {
  * `filter(incoming)` returning false leaves that call ringing for someone else.
  */
 export function answerAndPlay(sock, options = {}) {
-	const { audioSource, videoSource, video, durationMs, timeoutMs, filter, managerOptions } = options
+	const { audioSource, videoSource, video, durationMs, timeoutMs, filter, transport, managerOptions } = options
 	const handle = new EventEmitter()
 	handle.call = null
 	handle.player = null
 	handle.videoPlayer = null
 	handle.hangup = async () => {}
-	const manager = getCallManager(sock, managerOptions)
+	const manager = getCallManager(sock, { transport, ...managerOptions })
 	let timer
 	const cleanup = () => {
 		clearTimeout(timer)

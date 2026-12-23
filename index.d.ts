@@ -98,11 +98,35 @@ export {
 	type RelaySendStats
 } from './engine/index.js'
 
+/**
+ * Relay transport: 'auto' (default) dials native UDP when the relay gave
+ * no auth_token (Android identity — view-once and calls on one session)
+ * and the WebRTC data channel when it did (web identity). 'native' /
+ * 'webrtc' force one door. See lib/transport.js.
+ */
+export type WolfCallTransport = 'auto' | 'native' | 'webrtc'
+
+export interface WolfCallManagerOptions extends CallManagerOptions {
+	transport?: WolfCallTransport
+	/** Called once per relay dial with the chosen transport, for logging. */
+	onTransport?: (transport: 'native' | 'webrtc', endpoint: unknown) => void
+}
+
+/** Which transport 'auto' picks for an endpoint (ufrag-length rule). */
+export declare function selectTransport(endpoint: { iceUfrag?: string }): 'native' | 'webrtc'
+
+/** A RelayDialer picking native UDP or the data channel per endpoint. */
+export declare function createAutoDialer(options?: {
+	transport?: WolfCallTransport
+	timeoutMs?: number
+	onTransport?: (transport: 'native' | 'webrtc', endpoint: unknown) => void
+}): import('./engine/index.js').RelayDialer
+
 /** The CallManager for this socket, created on first use and cached. */
-export declare function getCallManager(sock: WASocket, options?: CallManagerOptions): CallManager
+export declare function getCallManager(sock: WASocket, options?: WolfCallManagerOptions): CallManager
 
 /** Same as getCallManager: one cached manager per socket. */
-export declare function createCallManager(sock: WASocket, options?: CallManagerOptions): CallManager
+export declare function createCallManager(sock: WASocket, options?: WolfCallManagerOptions): CallManager
 
 /**
  * Normalize a call target to a user jid. Accepts a full jid, an international
@@ -144,7 +168,8 @@ export interface InitiateCallOptions {
 	/** Country code for local numbers starting with 0. Default '254'. */
 	defaultCountryCode?: string
 	/** Passed to createCallManager when the manager is first created. */
-	managerOptions?: CallManagerOptions
+	transport?: WolfCallTransport
+	managerOptions?: WolfCallManagerOptions
 }
 
 export interface AnswerAndPlayOptions {
@@ -157,7 +182,8 @@ export interface AnswerAndPlayOptions {
 	timeoutMs?: number
 	/** Return false to leave a ringing call for someone else. */
 	filter?: (incoming: IncomingCall) => boolean
-	managerOptions?: CallManagerOptions
+	transport?: WolfCallTransport
+	managerOptions?: WolfCallManagerOptions
 }
 
 /**

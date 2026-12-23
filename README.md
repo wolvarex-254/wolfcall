@@ -19,9 +19,15 @@ npm install wolfcall wolfsocket node-datachannel
 ```
 
 - **wolfsocket** ^1.0.0 — peer dependency, your existing socket.
-- **node-datachannel** >=0.33.6 — opens the link to WhatsApp's media relay.
-  Optional on paper, required in practice: without it calls ring but carry
-  no audio. It lazy-loads only when a call connects.
+- **node-datachannel** >=0.33.6 — opens the WebRTC data-channel link to
+  WhatsApp's media relay for web-identity sessions. Android-identity
+  sessions (e.g. `Browsers.android(...)`, the identity view-once reveal
+  needs) get no relay `auth_token`, so wolfcall dials the relay over
+  native UDP instead — the way the official apps do — and needs no
+  node-datachannel. Transport is automatic per call; force it with
+  `transport: 'native' | 'webrtc'` on `initiateCall` / `answerAndPlay` /
+  `createCallManager`. View-once and calls work on the same Android
+  session.
 - **FFmpeg** on `PATH` (or set `FFMPEG_PATH`) — decodes audio files
   (mp3/wav/anything) into the call; video also needs FFmpeg built with
   **libx264** for encoding. Raw s16le mono 16 kHz PCM needs no FFmpeg.
